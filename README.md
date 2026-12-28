@@ -71,3 +71,11 @@ Le nouveau SQL complet crée également la vue `public.commission_entries`, util
 
 ### Correctif SQL pgcrypto (V2 corrigée)
 Le schéma active pgcrypto dans `extensions` et ajoute `extensions` au `search_path` des fonctions de validation des codes d’accès afin que `crypt()` et `gen_salt()` soient résolues sur Supabase. Les créations d’énumérations et de politiques sont protégées pour permettre une nouvelle exécution après une exécution partielle. Utiliser le fichier SQL externe `BIONEX_GLOBAL_STOCKS_SCHEMA_MAJ_CORRIGE.sql` fourni avec cette livraison.
+
+
+## Correctif compilation GitHub Actions (V3)
+
+Le script `dist` utilise désormais `electron-builder --publish never`.
+Cela empêche electron-builder de tenter de publier une GitHub Release pendant la compilation.
+Aucun `GH_TOKEN` ni Personal Access Token GitHub n'est nécessaire : l'installateur est simplement
+produit comme artefact dans GitHub Actions → Artifacts.
