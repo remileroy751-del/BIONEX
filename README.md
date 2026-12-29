@@ -79,3 +79,21 @@ Le script `dist` utilise désormais `electron-builder --publish never`.
 Cela empêche electron-builder de tenter de publier une GitHub Release pendant la compilation.
 Aucun `GH_TOKEN` ni Personal Access Token GitHub n'est nécessaire : l'installateur est simplement
 produit comme artefact dans GitHub Actions → Artifacts.
+
+
+## Correctif de connexion et icône Windows
+
+Cette version corrige le rattachement du formulaire de connexion après changement de mode,
+l'affichage des erreurs de session Supabase et le chargement des images en chemin relatif
+dans l'application Electron installée. Le globe fourni est utilisé dans l'écran de connexion
+et comme icône de l'application Windows, de l'installateur et du raccourci du bureau.
+
+### Après avoir créé le compte Super Admin dans Supabase
+
+1. Ouvrir **Supabase > SQL Editor**.
+2. Ouvrir `supabase/repair-super-admin-profile.sql`.
+3. Remplacer `REMPLACER_PAR_EMAIL_SUPER_ADMIN` par l'adresse exacte du compte.
+4. Exécuter le script et vérifier que `role` vaut `super_admin` et `is_active` vaut `true`.
+
+Ce script ne crée pas de compte Auth et ne modifie pas le mot de passe. Il répare ou crée
+uniquement le profil BIONEX associé à un utilisateur déjà présent dans Supabase Auth.

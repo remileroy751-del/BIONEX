@@ -5,17 +5,74 @@ const SUPABASE_ANON_KEY='sb_publishable_oq7Peq6veHgzBOcXbV538A_fDNVYRtk';
 const db=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=s=>document.querySelector(s); let user=null,profile=null,products=[],lang=localStorage.getItem('bgs-lang')||'fr',theme=localStorage.getItem('bgs-theme')||'dark',active='dashboard';
 const t=(fr,en)=>lang==='fr'?fr:en;
-const logo='/assets/logo-bionex.jpeg';
-const productImg={BRV:'/assets/products/brevelle.jpg',ELA:'/assets/products/elanvia.jpg',VEL:'/assets/products/veloura.jpg'};
-function notify(msg){let n=$('#notice');n.textContent=msg;n.classList.add('show');setTimeout(()=>n.classList.remove('show'),3600)}
+const logo='./assets/globe-bionex.webp';
+const productImg={BRV:'./assets/products/brevelle.jpg',ELA:'./assets/products/elanvia.jpg',VEL:'./assets/products/veloura.jpg'};
+function notify(msg){
+ let n=$('#notice');
+ if(!n){n=document.createElement('div');n.id='notice';n.className='notice';document.body.appendChild(n);}
+ n.textContent=String(msg||t('Une erreur est survenue.','Something went wrong.'));
+ n.classList.add('show');
+ clearTimeout(window.__bionexNoticeTimer);
+ window.__bionexNoticeTimer=setTimeout(()=>n.classList.remove('show'),5000);
+}
 function applyTheme(){document.documentElement.dataset.theme=theme;}
-function renderLogin(){document.body.innerHTML=`<main class="login-wrap"><section class="login-card"><img class="login-logo" src="${logo}"><div class="eyebrow">BURKINA FASO</div><h1>BIONEX <span>GLOBAL STOCKS</span></h1><p class="muted">${t('Plateforme de gestion commerciale et de distribution','Commercial and distribution management platform')}</p><div class="switches"><button class="active" data-login="email">${t('Super Admin / Admin','Super Admin / Admin')}</button><button data-login="code">${t('Connexion par code','Access code')}</button></div><form id="login-form"><label>${t('Adresse e-mail','Email address')}</label><input id="email" type="email" autocomplete="username" placeholder="bionexglobalburkina@gmail.com" value="${localStorage.getItem('bgs-email')||''}" required><label>${t('Mot de passe','Password')}</label><input id="password" type="password" autocomplete="current-password" required><button class="primary full">${t('Se connecter','Sign in')}</button></form><button class="link-button" id="register">${t('Inscription / Demande d’accès','Register / Request access')}</button><div class="login-foot">BIONEX GLOBAL STOCKS · Secure workspace</div></section></main>`;
- let mode='email';document.querySelectorAll('[data-login]').forEach(b=>b.onclick=()=>{mode=b.dataset.login;document.querySelectorAll('[data-login]').forEach(x=>x.classList.toggle('active',x===b));$('#login-form').innerHTML=mode==='email'?`<label>${t('Adresse e-mail','Email address')}</label><input id="email" type="email" autocomplete="username" value="${localStorage.getItem('bgs-email')||''}" required><label>${t('Mot de passe','Password')}</label><input id="password" type="password" required><button class="primary full">${t('Se connecter','Sign in')}</button>`:`<label>${t('Code d’accès','Access code')}</label><input id="access-code" maxlength="4" placeholder="B7K2" style="text-transform:uppercase" required><button class="primary full">${t('Se connecter','Sign in')}</button>`;});
- $('#login-form').onsubmit=async e=>{e.preventDefault();try{if(mode==='email'){let email=$('#email').value.trim(),password=$('#password').value;localStorage.setItem('bgs-email',email);const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;user=data.user;}else{let code=$('#access-code').value.trim().toUpperCase();const {data,error}=await db.functions.invoke('access-login',{body:{code}});if(error)throw error;const {data:sessionData,error:sessionError}=await db.auth.verifyOtp({token_hash:data.token_hash,type:'magiclink'});if(sessionError)throw sessionError;user=sessionData.user;}await startApp();}catch(err){notify(err.message||t('Connexion impossible','Sign-in failed'));}};
+function renderLogin(){
+ document.body.innerHTML=`<main class="login-wrap"><section class="login-card"><img class="login-logo" src="${logo}" alt="Globe BIONEX"><div class="eyebrow">BURKINA FASO</div><h1>BIONEX <span>GLOBAL STOCKS</span></h1><p class="muted">${t('Plateforme de gestion commerciale et de distribution','Commercial and distribution management platform')}</p><div class="switches"><button type="button" class="active" data-login="email">${t('Super Admin / Admin','Super Admin / Admin')}</button><button type="button" data-login="code">${t('Connexion par code','Access code')}</button></div><form id="login-form"><label>${t('Adresse e-mail','Email address')}</label><input id="email" type="email" autocomplete="username" placeholder="bionexglobalburkina@gmail.com" value="${localStorage.getItem('bgs-email')||''}" required><label>${t('Mot de passe','Password')}</label><input id="password" type="password" autocomplete="current-password" required><button class="primary full" id="login-submit">${t('Se connecter','Sign in')}</button></form><button class="link-button" id="register">${t('Inscription / Demande d’accès','Register / Request access')}</button><div class="login-foot">BIONEX GLOBAL STOCKS · Secure workspace</div><div id="notice" class="notice" role="status" aria-live="polite"></div></section></main>`;
+ let mode='email';
+ const bindLoginForm=()=>{
+  const form=$('#login-form');
+  if(!form)return;
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   const submit=$('#login-submit');
+   if(submit){submit.disabled=true;submit.textContent=t('Connexion…','Signing in…');}
+   try{
+    if(mode==='email'){
+     let email=$('#email').value.trim(),password=$('#password').value;
+     localStorage.setItem('bgs-email',email);
+     const {data,error}=await db.auth.signInWithPassword({email,password});
+     if(error)throw error;
+     if(!data?.user)throw new Error(t('Utilisateur non retourné par Supabase.','Supabase did not return a user.'));
+     user=data.user;
+    }else{
+     let code=$('#access-code').value.trim().toUpperCase();
+     const {data,error}=await db.functions.invoke('access-login',{body:{code}});
+     if(error)throw error;
+     if(!data?.token_hash)throw new Error(t('Réponse de connexion invalide.','Invalid sign-in response.'));
+     const {data:sessionData,error:sessionError}=await db.auth.verifyOtp({token_hash:data.token_hash,type:'magiclink'});
+     if(sessionError)throw sessionError;
+     user=sessionData.user;
+    }
+    await startApp();
+   }catch(err){
+    const message=err?.message||t('Connexion impossible','Sign-in failed');
+    renderLogin();
+    notify(message);
+   }finally{
+    const b=$('#login-submit');if(b){b.disabled=false;b.textContent=t('Se connecter','Sign in');}
+   }
+  };
+ };
+ document.querySelectorAll('[data-login]').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.login;
+  document.querySelectorAll('[data-login]').forEach(x=>x.classList.toggle('active',x===b));
+  $('#login-form').innerHTML=mode==='email'
+   ?`<label>${t('Adresse e-mail','Email address')}</label><input id="email" type="email" autocomplete="username" value="${localStorage.getItem('bgs-email')||''}" required><label>${t('Mot de passe','Password')}</label><input id="password" type="password" autocomplete="current-password" required><button class="primary full" id="login-submit">${t('Se connecter','Sign in')}</button>`
+   :`<label>${t('Code d’accès','Access code')}</label><input id="access-code" maxlength="4" placeholder="B7K2" style="text-transform:uppercase" required><button class="primary full" id="login-submit">${t('Se connecter','Sign in')}</button>`;
+  bindLoginForm();
+ });
+ bindLoginForm();
  $('#register').onclick=showRegistration;
 }
 async function showRegistration(){document.body.insertAdjacentHTML('beforeend',`<div class="modal"><form class="modal-card" id="reg-form"><button type="button" class="close">×</button><h2>${t('Demande d’inscription','Registration request')}</h2><label>${t('Nom et prénom','Full name')}</label><input id="r-name" required><label>${t('Téléphone (+226)','Phone (+226)')}</label><input id="r-phone" placeholder="+226 70 00 00 00" required><label>${t('Type de compte','Account type')}</label><select id="r-role"><option value="agent">Agent</option><option value="admin">Administrateur</option></select><button class="primary full">${t('Envoyer la demande','Submit request')}</button></form></div>`);$('.close').onclick=()=>$('.modal').remove();$('#reg-form').onsubmit=async e=>{e.preventDefault();let {error}=await db.from('registration_requests').insert({full_name:$('#r-name').value,phone:$('#r-phone').value,requested_role:$('#r-role').value});if(error)notify(error.message);else{notify(t('Demande envoyée au Super Admin.','Request sent to Super Admin.'));$('.modal').remove();}}}
-async function startApp(){const {data,error}=await db.from('profiles').select('*').eq('id',user.id).single();if(error)throw error;if(!data.is_active){await db.auth.signOut();throw new Error(t('Accès refusé par le Super Admin.','Access denied by Super Admin.'));}profile=data;await loadProducts();renderShell();await renderPage();subscribe();}
+async function startApp(){
+ if(!user?.id)throw new Error(t('Session utilisateur introuvable.','User session not found.'));
+ const {data,error}=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();
+ if(error)throw new Error(t('Impossible de charger le profil Supabase : ','Unable to load Supabase profile: ')+error.message);
+ if(!data)throw new Error(t('Ce compte existe dans Supabase Auth, mais son profil BIONEX est absent. Exécute le SQL de réparation fourni dans le dossier supabase.','This account exists in Supabase Auth, but its BIONEX profile is missing. Run the repair SQL supplied in the supabase folder.'));
+ if(!data.is_active){await db.auth.signOut();user=null;throw new Error(t('Accès refusé par le Super Admin.','Access denied by the Super Admin.'));}
+ profile=data;await loadProducts();renderShell();await renderPage();subscribe();
+}
 async function loadProducts(){const {data,error}=await db.from('products').select('*').eq('is_active',true).order('name');if(error)throw error;products=data||[];}
 function subscribe(){db.channel('bgs-live').on('postgres_changes',{event:'*',schema:'public',table:'stock_balances'},()=>{if(active==='dashboard'||active==='distribution')renderPage();}).on('postgres_changes',{event:'*',schema:'public',table:'messages'},()=>{if(active==='messages')renderPage();}).on('postgres_changes',{event:'INSERT',schema:'public',table:'invoices'},()=>{if(active==='commissions'||active==='invoices')renderPage();}).subscribe();db.channel('bgs-profile').on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:`id=eq.${user.id}`},async p=>{if(!p.new.is_active){await db.auth.signOut();notify(t('Votre accès a été bloqué.','Your access has been blocked.'));renderLogin();}}).subscribe();}
 const manager=()=>['super_admin','admin'].includes(profile.role),superAdmin=()=>profile.role==='super_admin';
@@ -58,4 +115,4 @@ async function accessPage(c){let {data,error}=await db.from('profiles').select('
  $('#create-access').onsubmit=async e=>{e.preventDefault();let {data,error}=await db.functions.invoke('manage-access',{body:{action:'create',full_name:$('#a-name').value,phone:$('#a-phone').value,role:$('#a-role').value}});if(error)notify(error.message);else{notify(t('Code créé : ','Code created: ')+data.code);await renderPage();}};c.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{let {error}=await db.functions.invoke('manage-access',{body:{action:'toggle',profile_id:b.dataset.toggle,is_active:b.dataset.active!=='true'}});if(error)notify(error.message);else renderPage();});c.querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{let {data,error}=await db.functions.invoke('manage-access',{body:{action:'reset',profile_id:b.dataset.reset}});if(error)notify(error.message);else notify(t('Nouveau code : ','New code: ')+data.code);});}
 async function requestsPage(c){let {data,error}=await db.from('registration_requests').select('*').eq('status','pending').order('created_at');if(error)throw error;c.innerHTML=`<div class="panel"><h3>${t('Demandes en attente','Pending requests')}</h3>${(data||[]).map(r=>`<div class="request"><div><b>${r.full_name}</b><small>${r.phone} · ${r.requested_role}</small></div><button class="primary" data-approve="${r.id}">${t('Valider et créer le code','Approve & create code')}</button></div>`).join('')||'<p class="muted">Aucune demande en attente.</p>'}</div>`;c.querySelectorAll('[data-approve]').forEach(b=>b.onclick=async()=>{let {data,error}=await db.functions.invoke('manage-access',{body:{action:'approve',request_id:b.dataset.approve}});if(error)notify(error.message);else{notify(t('Code créé : ','Code created: ')+data.code);renderPage();}});}
 async function settingsPage(c){c.innerHTML=`<div class="panel"><h3>${t('Sécurité du compte','Account security')}</h3><p class="muted">${t('Modifiez le mot de passe du compte connecté. Le mot de passe actuel est vérifié avant le changement.','Change the password for the signed-in account. The current password is verified first.')}</p><form id="password-form" class="form-grid"><label>${t('Mot de passe actuel','Current password')}<input id="old-pass" type="password" required></label><label>${t('Nouveau mot de passe','New password')}<input id="new-pass" type="password" minlength="10" required></label><label>${t('Confirmer le nouveau mot de passe','Confirm new password')}<input id="confirm-pass" type="password" minlength="10" required></label><button class="primary">${t('Modifier le mot de passe','Update password')}</button></form></div><div class="panel"><h3>${t('Préférences','Preferences')}</h3><p>${t('Langue et apparence se changent depuis les boutons en haut à droite.','Language and appearance can be changed using the top-right controls.')}</p><p class="muted tiny">BIONEX GLOBAL STOCKS · Burkina Faso</p></div>`;$('#password-form').onsubmit=async e=>{e.preventDefault();if($('#new-pass').value!==$('#confirm-pass').value){notify(t('Les mots de passe ne correspondent pas.','Passwords do not match.'));return;}let {error:verify}=await db.auth.signInWithPassword({email:profile.email,password:$('#old-pass').value});if(verify){notify(t('Mot de passe actuel incorrect.','Current password is incorrect.'));return;}let {error}=await db.auth.updateUser({password:$('#new-pass').value});if(error)notify(error.message);else notify(t('Mot de passe modifié.','Password updated.'));};}
-applyTheme();db.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;try{await startApp()}catch(e){notify(e.message);renderLogin()}}else renderLogin();});
+applyTheme();db.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;try{await startApp()}catch(e){await db.auth.signOut();user=null;renderLogin();notify(e.message)}}else renderLogin();});
