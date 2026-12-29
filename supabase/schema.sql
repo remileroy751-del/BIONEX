@@ -259,6 +259,9 @@ alter table public.app_settings enable row level security;
 drop policy if exists "profiles self or management read" on public.profiles;
 create policy "profiles self or management read" on public.profiles for select to authenticated
  using(id=auth.uid() or public.is_management());
+-- Table privileges are distinct from RLS policies: authenticated users need SELECT.
+grant usage on schema public to authenticated;
+grant select on table public.profiles to authenticated;
 drop policy if exists "products authenticated read" on public.products;
 create policy "products authenticated read" on public.products for select to authenticated using(true);
 drop policy if exists "management products update" on public.products;
