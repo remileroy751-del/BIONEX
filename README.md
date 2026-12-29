@@ -99,10 +99,8 @@ Ce script ne crée pas de compte Auth et ne modifie pas le mot de passe. Il rép
 uniquement le profil BIONEX associé à un utilisateur déjà présent dans Supabase Auth.
 
 
-## Correctif permission denied sur public.profiles
+## Correctif permission denied (toutes les tables)
 
-Si l'application affiche `permission denied for table profiles`, exécuter une fois
-`supabase/fix-profiles-permissions.sql` dans Supabase → SQL Editor. Ce correctif
-accorde SELECT au rôle `authenticated` et conserve RLS avec une règle limitée au
-profil personnel ou aux profils visibles par les administrateurs. Il ne faut pas
-désactiver RLS ni exposer la table à `anon`.
+Si l'application affiche `permission denied for table ...`, exécuter
+`supabase/CORRECTIF-PERMISSIONS-COMPLET.sql` dans Supabase → SQL Editor.
+RLS reste activé. Sur une nouvelle installation, `schema.sql` l'inclut déjà.
