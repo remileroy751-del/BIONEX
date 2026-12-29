@@ -4,7 +4,7 @@ Deno.serve(async(req)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
  try{
   const {code}=await req.json(); if(!/^[A-Z0-9]{4}$/.test(String(code||'').toUpperCase()))throw new Error('Code invalide.');
-  const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin=createClient(Deno.env.get('SUPABASE_URL')!,JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const {data:found,error}=await admin.rpc('bionex_lookup_access_code',{p_code:String(code).toUpperCase()});
   if(error||!found?.length||!found[0].is_active)throw new Error('Code invalide ou accès bloqué par le Super Admin.');
   const {data:link,error:linkError}=await admin.auth.admin.generateLink({type:'magiclink',email:found[0].email});
